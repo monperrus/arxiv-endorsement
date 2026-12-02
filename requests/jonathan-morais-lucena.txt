@@ -1,5 +1,5 @@
 LinkedIn: https://www.linkedin.com/in/jonathan-morais-lucena/
 Paper: https://raw.githubusercontent.com/jonathanmorais/cell-based-observability-survey/main/paper/cell-based-observability-survey.pdf
 Repo: https://github.com/jonathanmorais/cell-based-observability-survey
-Subject: cs.DC
+Subject: cs.SE
 EndorsementCode: 6DV3XS
