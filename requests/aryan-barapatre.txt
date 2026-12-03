@@ -1,0 +1,5 @@
+LinkedIn: https://www.linkedin.com/in/aryan-barapatre-44b4ab259/
+Paper: https://zenodo.org/records/24767683
+Repo: https://github.com/aryanbarapatre/sctc
+Subject: cs.CR
+EndorsementCode: IRLJDV
