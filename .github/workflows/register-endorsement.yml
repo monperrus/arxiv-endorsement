@@ -1,10 +1,14 @@
 name: Register Merged Endorsement
 
-# pull_request_target (not pull_request) so secrets are available; safe because the
-# job only runs post-merge, on code a maintainer already reviewed and merged.
+# Triggered by the push that merges a request PR into main, not by
+# pull_request_target: GitHub blocks pull_request_target on public repositories by
+# default (startup_failure). A push to main runs base-repo code with secrets.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
+    branches:
+      - main
+    paths:
+      - "requests/*.txt"
   workflow_dispatch:
     inputs:
       pr_number:
@@ -15,27 +19,28 @@ permissions:
   contents: read
   pull-requests: write
 
-concurrency:
-  group: arxiv-endorsement-registration
-  cancel-in-progress: false
-
 jobs:
-  endorse:
-    # Secrets are only used after a PR has been merged into the default branch.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.merged == true &&
-       github.event.pull_request.base.ref == github.event.repository.default_branch)
+  resolve:
     runs-on: ubuntu-latest
-
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      merge_sha: ${{ steps.pr.outputs.merge_sha }}
     steps:
-      - name: Resolve the pull request
+      - name: Resolve the merged pull request
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ inputs.pr_number || github.event.pull_request.number }}
+          INPUT_PR: ${{ inputs.pr_number }}
+          PUSHED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          PR_NUMBER="$INPUT_PR"
+          if [ -z "$PR_NUMBER" ]; then
+            # A push not made by merging a PR (a direct commit) registers nothing.
+            PR_NUMBER="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${PUSHED_SHA}/pulls" \
+              --jq '[.[] | select(.merged_at != null)][0].number // empty')"
+            [ -n "$PR_NUMBER" ] || exit 0
+          fi
           pr_json="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
           default_branch="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .default_branch)"
           if [ "$(jq -r '.merged' <<< "$pr_json")" != "true" ] || \
@@ -46,13 +51,22 @@ jobs:
           echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
           echo "merge_sha=$(jq -r '.merge_commit_sha' <<< "$pr_json")" >> "$GITHUB_OUTPUT"
 
+  endorse:
+    needs: resolve
+    # Secrets are only used for a PR merged into the default branch.
+    if: needs.resolve.outputs.number != ''
+    runs-on: ubuntu-latest
+    # One group per PR: a shared group keeps a single pending run and cancels the
+    # others, which dropped registrations when several PRs were merged in a row.
+    concurrency:
+      group: arxiv-endorsement-registration-${{ needs.resolve.outputs.number }}
+      cancel-in-progress: false
+
+    steps:
       - name: Check out the merged revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.pr.outputs.merge_sha }}
-          # Safe: the previous step already verified this PR is merged into the
-          # default branch, so merge_sha is base-repo history, not fork-controlled code.
-          allow-unsafe-pr-checkout: true
+          ref: ${{ needs.resolve.outputs.merge_sha }}
 
       - name: Use the maintained registration script
         run: |
@@ -68,7 +82,7 @@ jobs:
         id: request
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
         run: |
           set -euo pipefail
           request_file="$(
@@ -85,7 +99,7 @@ jobs:
         id: prior
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
         run: |
           set -euo pipefail
           comments="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" --jq '.[].body')"
@@ -107,7 +121,7 @@ jobs:
         if: failure() && steps.register.outputs.wrong_subject
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
           WRONG_SUBJECT: ${{ steps.register.outputs.wrong_subject }}
         run: |
           gh pr comment "$PR_NUMBER" --body "<!-- arxiv-endorsement-wrong-subject -->
@@ -117,7 +131,7 @@ jobs:
         if: steps.prior.outputs.registered != 'true' && success()
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
           REQUEST_FILE: ${{ steps.request.outputs.file }}
         run: |
           gh pr comment "$PR_NUMBER" --body "<!-- arxiv-endorsement-registered -->
