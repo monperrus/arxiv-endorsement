@@ -1,5 +1,5 @@
 LinkedIn: https://www.linkedin.com/in/muthanii/
-Paper: https://drive.google.com/file/d/1BKKwgNTEmmhfKSDDxAf71WgWN8lJN5S-/view?usp=sharing
+Paper: https://drive.google.com/file/d/1SPeLRbKCccOX54RbRwgdiX8ZxGybVkk_/view?usp=sharing
 Repo: https://github.com/muthanii/lawn_mower_ccpp
 Subject: cs.RO
 EndorsementCode: VSELSC
