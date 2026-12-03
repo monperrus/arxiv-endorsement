@@ -1,0 +1,5 @@
+LinkedIn: https://www.linkedin.com/in/kiranpaul-kanikaram-98846513/
+Paper: https://raw.githubusercontent.com/kanikira2/Agentic-Requirement-to-Test-Pipeline/main/paper/ARTP_paper.pdf
+Repo: https://github.com/kanikira2/Agentic-Requirement-to-Test-Pipeline
+Subject: cs.SE
+EndorsementCode: DJUVI4
