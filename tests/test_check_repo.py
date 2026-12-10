@@ -242,6 +242,17 @@ def test_gate5_fails_on_findings(tmp_path: Path):
     assert not r["verdict"] and len(r["findings"]) == 1
 
 
+def test_gate5_passes_root_as_absolute_path(tmp_path: Path, monkeypatch):
+    """Regression: a relative repo dir was resolved again against cwd=root (repo/repo/osaudit.toml)."""
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "repo" / "osaudit.toml").write_text("")
+    script = tmp_path / "fake-osaudit"
+    script.write_text('#!/bin/sh\n[ -f "$2/osaudit.toml" ] || exit 2\necho "[]"\n')
+    script.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    assert _osaudit_module().check_osaudit(Path("repo"), str(script))["verdict"]
+
+
 def test_gate5_fails_when_osaudit_cannot_run(tmp_path: Path):
     (tmp_path / "osaudit.toml").write_text("")
     assert not _osaudit_module().check_osaudit(tmp_path, _fake_bin(tmp_path, 2))["verdict"]

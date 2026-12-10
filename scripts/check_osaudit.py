@@ -38,6 +38,7 @@ def find_osaudit() -> str:
 def check_osaudit(root: Path, binary: str | None = None) -> dict:
     """Return {verdict, present, feedback, findings}. Raises if osaudit itself is unavailable."""
     result: dict = {"verdict": False, "present": False, "feedback": "", "findings": []}
+    root = root.resolve()  # osaudit runs with cwd=root: a relative --root would resolve twice
     if not (root / CONFIG_NAME).is_file():
         result["feedback"] = f"The repository has no `{CONFIG_NAME}` at its root (see {OSAUDIT_URL})."
         return result
