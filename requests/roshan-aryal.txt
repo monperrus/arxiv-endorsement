@@ -1,0 +1,5 @@
+LinkedIn: https://www.linkedin.com/in/roshanaryaal
+Paper: https://assets.cureusjournals.com/artifacts/upload/original_article/pdf/21832/CureusJournals_2183220261125-47282-7prsvm.pdf
+Repo: https://github.com/roshanaryal1/llm-architects
+Subject: cs.SE
+EndorsementCode: 47CE48
