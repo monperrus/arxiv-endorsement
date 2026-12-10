@@ -16,7 +16,7 @@ from html.parser import HTMLParser
 from http.cookiejar import CookieJar
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 
 from validate_request_files import REQUIRED_FIELDS, parse_request_file
@@ -76,6 +76,64 @@ def confirm_subject(page: str, allowed: str = ALLOWED_SUBJECT) -> tuple[str | No
     return None, None
 
 
+class PageDiagnosis(HTMLParser):
+    """Collect what a failure report may show of an arXiv page: its title, the text of
+    elements whose class names an error or alert, and whether it holds a password field."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.title = ""
+        self.errors: list[str] = []
+        self.has_password = False
+        self._in_title = False
+        self._error_depth = 0
+        self._buffer: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if tag == "title":
+            self._in_title = True
+        if tag == "input" and attributes.get("type") == "password":
+            self.has_password = True
+        classes = (attributes.get("class") or "").lower()
+        if self._error_depth:
+            self._error_depth += 1
+        elif re.search(r"error|alert|warning", classes):
+            self._error_depth = 1
+            self._buffer = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "title":
+            self._in_title = False
+        if self._error_depth:
+            self._error_depth -= 1
+            if not self._error_depth:
+                text = " ".join("".join(self._buffer).split())
+                if text:
+                    self.errors.append(text)
+
+    def handle_data(self, data: str) -> None:
+        if self._in_title:
+            self.title += data
+        if self._error_depth:
+            self._buffer.append(data)
+
+
+def describe_page(page: str, url: str) -> str:
+    """Why a page is not the confirmation form, without the query string or page body:
+    the run log of a public repository is public."""
+    diagnosis = PageDiagnosis()
+    diagnosis.feed(page)
+    parts = [
+        f"url path: {urlsplit(url).path}",
+        f"title: {' '.join(diagnosis.title.split()) or '(none)'}",
+    ]
+    if diagnosis.has_password:
+        parts.append("login form present (the login did not succeed)")
+    parts += [f"error: {text[:200]}" for text in diagnosis.errors[:3]]
+    return "; ".join(parts)
+
+
 def read_fields(path: Path) -> dict[str, str]:
     errors = parse_request_file(path)
     if errors:
@@ -90,11 +148,16 @@ def read_fields(path: Path) -> dict[str, str]:
     return fields
 
 
-def request(opener, url: str, data: dict[str, str] | None = None) -> str:
+def fetch(opener, url: str, data: dict[str, str] | None = None) -> tuple[str, str]:
+    """The page at `url` and the URL it was served from, after redirects."""
     encoded_data = urlencode(data).encode("utf-8") if data is not None else None
     http_request = Request(url, data=encoded_data, headers={"User-Agent": USER_AGENT})
     with opener.open(http_request, timeout=30) as response:
-        return response.read().decode("utf-8", errors="replace")
+        return response.read().decode("utf-8", errors="replace"), response.geturl()
+
+
+def request(opener, url: str, data: dict[str, str] | None = None) -> str:
+    return fetch(opener, url, data)[0]
 
 
 def main() -> int:
@@ -115,7 +178,7 @@ def main() -> int:
 
         # This endpoint returns a redirect to /user for a successful login.
         request(opener, LOGIN_URL, {"username": username, "password": password})
-        confirmation_page = request(
+        confirmation_page, confirmation_url = fetch(
             opener,
             f"https://arxiv.org/auth/endorse.php?{urlencode({'x': code, 'submit': 'Submit'})}",
         )
@@ -123,7 +186,11 @@ def main() -> int:
         form = EndorsementFormParser()
         form.feed(confirmation_page)
         if form.code != code:
-            raise RuntimeError("arXiv did not return a confirmation form for this endorsement code")
+            raise RuntimeError(
+                "arXiv did not return a confirmation form for this endorsement code ("
+                + describe_page(confirmation_page, confirmation_url)
+                + ")"
+            )
         subject_error, wrong_subject = confirm_subject(confirmation_page)
         if wrong_subject:
             write_action_output("wrong_subject", wrong_subject)
