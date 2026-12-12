@@ -2,6 +2,8 @@
 
 I receive many arXiv endorsement requests (and more due to Gen AI). I follow a structured protocol with five steps before endorsing. All five must pass before I can endorse, **including Gate 5 (`osaudit.toml`), which is enforced without exception**.
 
+> ⏳ **I can endorse at most 5 people per month.** This is arXiv's limit for every endorser, not my choice, and I cannot raise it. Merged requests therefore wait in a queue, which is often long: a merged request may take one or more months to be registered with arXiv. A queued pull request carries the `endorsement-deferred` label, and it is registered automatically, with no action from you, once a monthly slot is free. If you need an endorsement sooner, look for another endorser.
+
 ## Why a Protocol?
 
 ArXiv endorsements carry real scientific weight. An endorsement signals that the endorsed author is a legitimate researcher submitting work appropriate for a given subject area. a bad endorsement hurts arXiv, the scientific community, and ultimately the integrity of science.
@@ -98,4 +100,4 @@ https://info.arxiv.org/help/endorsement.html
 
 I will run the AI review on my end and post my decision as a comment on the pull request.
 
-Once a request is merged, it is registered with arXiv automatically. arXiv allows an endorser at most 5 endorsements per month: when the month's are used up, the pull request gets the `endorsement-deferred` label and is registered automatically when the limit allows.
+Once a request is merged, it is registered with arXiv automatically, subject to arXiv's limit of 5 endorsements per endorser per month (see the top of this page): when the month's 5 are used up, the pull request gets the `endorsement-deferred` label, waits in the queue, and is registered automatically when a slot is free.
