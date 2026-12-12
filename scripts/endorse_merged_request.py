@@ -78,7 +78,8 @@ def confirm_subject(page: str, allowed: str = ALLOWED_SUBJECT) -> tuple[str | No
 
 class PageDiagnosis(HTMLParser):
     """Collect what a failure report may show of an arXiv page: its title, the text of
-    elements whose class names an error or alert, and whether it holds a password field."""
+    elements whose class names an error or alert, the text of headings, paragraphs and
+    list items (shown only for a refusal page), and whether it holds a password field."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -88,11 +89,17 @@ class PageDiagnosis(HTMLParser):
         self._in_title = False
         self._error_depth = 0
         self._buffer: list[str] = []
+        self.blocks: list[str] = []
+        self._block_tag: str | None = None
+        self._block: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
         if tag == "title":
             self._in_title = True
+        if tag in BLOCK_TAGS and self._block_tag is None:
+            self._block_tag = tag
+            self._block = []
         if tag == "input" and attributes.get("type") == "password":
             self.has_password = True
         classes = (attributes.get("class") or "").lower()
@@ -105,6 +112,11 @@ class PageDiagnosis(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "title":
             self._in_title = False
+        if tag == self._block_tag:
+            self._block_tag = None
+            text = " ".join("".join(self._block).split())
+            if text:
+                self.blocks.append(text)
         if self._error_depth:
             self._error_depth -= 1
             if not self._error_depth:
@@ -117,11 +129,20 @@ class PageDiagnosis(HTMLParser):
             self.title += data
         if self._error_depth:
             self._buffer.append(data)
+        if self._block_tag is not None:
+            self._block.append(data)
+
+
+BLOCK_TAGS = {"h1", "h2", "h3", "p", "li"}
+EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+# arXiv states its reason for refusing an endorser only in the body text of this page.
+REFUSAL_TITLE = "Cannot endorse"
 
 
 def describe_page(page: str, url: str) -> str:
-    """Why a page is not the confirmation form, without the query string or page body:
-    the run log of a public repository is public."""
+    """Why a page is not the confirmation form, without the query string, and without
+    the page body except for arXiv's text on a refusal page, emails redacted: the run
+    log of a public repository is public."""
     diagnosis = PageDiagnosis()
     diagnosis.feed(page)
     parts = [
@@ -131,6 +152,9 @@ def describe_page(page: str, url: str) -> str:
     if diagnosis.has_password:
         parts.append("login form present (the login did not succeed)")
     parts += [f"error: {text[:200]}" for text in diagnosis.errors[:3]]
+    if diagnosis.title.strip().startswith(REFUSAL_TITLE):
+        reason = " | ".join(EMAIL_RE.sub("<email>", text) for text in diagnosis.blocks)
+        parts.append(f"text: {reason[:1000] or '(none)'}")
     return "; ".join(parts)
 
 

@@ -33,3 +33,18 @@ def test_error_text_is_reported():
 
 def test_plain_page_without_title():
     assert "title: (none)" in endorse.describe_page("<p>hi</p>", "https://arxiv.org/user")
+
+
+def test_refusal_reason_is_reported():
+    page = """<html><head><title>Cannot endorse for category cs.SE</title></head><body>
+    <h1>Cannot endorse for category cs.SE</h1>
+    <p>You are not allowed to endorse
+       for this category.</p><ul><li>Contact help@arxiv.org</li></ul></body></html>"""
+    d = endorse.describe_page(page, "https://arxiv.org/auth/endorse.php?x=ABC")
+    assert "You are not allowed to endorse for this category." in d
+    assert "help@arxiv.org" not in d and "<email>" in d
+
+
+def test_body_text_is_hidden_off_a_refusal_page():
+    page = "<html><head><title>Endorse</title></head><body><p>Signed in as Jane Doe</p></body></html>"
+    assert "Jane" not in endorse.describe_page(page, "https://arxiv.org/auth/endorse.php")
