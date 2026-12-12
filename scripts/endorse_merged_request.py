@@ -30,6 +30,12 @@ ALLOWED_SUBJECT = "cs.SE"
 # Matches e.g. "cs.SE (Software Engineering) subject category of arXiv" on the
 # confirmation page returned for an endorsement code.
 SUBJECT_RE = re.compile(r"\b([a-z-]+\.[A-Z-]+) \(([^)]+)\) subject category")
+# arXiv's reason on its "Cannot endorse" page once the endorser has used up the
+# endorsements of the month, e.g. "Users are limited to no more than 5 endorsements
+# per month."
+MONTHLY_LIMIT_RE = re.compile(r"limited\s+to\s+no\s+more\s+than\s+(\d+)\s+endorsements\s+per\s+month")
+# Exit status for a registration refused by the monthly limit: retry later (EX_TEMPFAIL).
+EXIT_MONTHLY_LIMIT = 75
 
 
 def write_action_output(name: str, value: str) -> None:
@@ -206,6 +212,15 @@ def main() -> int:
             opener,
             f"https://arxiv.org/auth/endorse.php?{urlencode({'x': code, 'submit': 'Submit'})}",
         )
+
+        limit = MONTHLY_LIMIT_RE.search(confirmation_page)
+        if limit:
+            print(
+                f"Endorsement was not registered: the arXiv account has used up its "
+                f"{limit.group(1)} endorsements of the month; retry next month.",
+                file=sys.stderr,
+            )
+            return EXIT_MONTHLY_LIMIT
 
         form = EndorsementFormParser()
         form.feed(confirmation_page)

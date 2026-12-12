@@ -97,3 +97,5 @@ arXiv describes the endorsement code here:
 https://info.arxiv.org/help/endorsement.html
 
 I will run the AI review on my end and post my decision as a comment on the pull request.
+
+Once a request is merged, it is registered with arXiv automatically. arXiv allows an endorser at most 5 endorsements per month: when the month's are used up, the pull request gets the `endorsement-deferred` label and is registered automatically when the limit allows.

@@ -4,12 +4,17 @@ name: Register Merged Endorsement
 # push is registered in its own matrix job), not by
 # pull_request_target: GitHub blocks pull_request_target on public repositories by
 # default (startup_failure). A push to main runs base-repo code with secrets.
+# arXiv lets an endorser register at most 5 endorsements per month: a PR refused by
+# that limit gets the endorsement-deferred label, and the daily scheduled run retries
+# every labelled PR until arXiv accepts it.
 on:
   push:
     branches:
       - main
     paths:
       - "requests/*.txt"
+  schedule:
+    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       pr_number:
@@ -18,7 +23,11 @@ on:
 
 permissions:
   contents: read
+  issues: write  # labels
   pull-requests: write
+
+env:
+  DEFERRED_LABEL: endorsement-deferred
 
 jobs:
   resolve:
@@ -37,6 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_PR: ${{ inputs.pr_number }}
+          EVENT_NAME: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
           PUSHED_SHA: ${{ github.sha }}
         run: |
@@ -112,7 +122,30 @@ jobs:
         env:
           ARXIV_USERNAME: ${{ secrets.ARXIV_USERNAME }}
           ARXIV_PASSWORD: ${{ secrets.ARXIV_PASSWORD }}
-        run: python scripts/endorse_merged_request.py "${{ steps.request.outputs.file }}"
+        run: |
+          set -uo pipefail
+          python scripts/endorse_merged_request.py "${{ steps.request.outputs.file }}"
+          status=$?
+          # 75: refused by arXiv's monthly endorsement limit; retried by the scheduled run.
+          if [ "$status" -eq 75 ]; then
+            echo "deferred=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$status"
+
+      - name: Queue the request for the next month on the pull request
+        if: steps.register.outputs.deferred == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ matrix.pr.number }}
+        run: |
+          set -euo pipefail
+          labels="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq '.[].name')"
+          if ! grep -Fxq "$DEFERRED_LABEL" <<< "$labels"; then
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" -f "labels[]=$DEFERRED_LABEL" > /dev/null
+            gh pr comment "$PR_NUMBER" --body "<!-- arxiv-endorsement-deferred -->
+          arXiv limits an endorser to 5 endorsements per month, and this month's are used up. This endorsement is queued: a daily job retries it and registers it with arXiv as soon as the limit allows, with no action needed from you."
+          fi
 
       - name: Ask for a reissued endorsement code on the pull request
         if: failure() && steps.register.outputs.wrong_subject
@@ -125,7 +158,7 @@ jobs:
           The arXiv endorsement code on the arXiv server is for **$WRONG_SUBJECT**, not **cs.SE**. Reissue a new endorsement code for **cs.SE** and open a new pull request with it."
 
       - name: Record successful registration on the pull request
-        if: steps.prior.outputs.registered != 'true' && success()
+        if: steps.prior.outputs.registered != 'true' && steps.register.outputs.deferred != 'true' && success()
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ matrix.pr.number }}
@@ -133,3 +166,12 @@ jobs:
         run: |
           gh pr comment "$PR_NUMBER" --body "<!-- arxiv-endorsement-registered -->
           Registered the endorsement code from \`$REQUEST_FILE\` with arXiv."
+
+      # Off the queue once registered, or refused for a wrong subject (a new PR is needed).
+      - name: Take the request off the retry queue
+        if: always() && (success() || steps.register.outputs.wrong_subject) && steps.register.outputs.deferred != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ matrix.pr.number }}
+        run: |
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels/${DEFERRED_LABEL}" > /dev/null 2>&1 || true

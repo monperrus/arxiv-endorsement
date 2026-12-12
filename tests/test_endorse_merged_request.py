@@ -48,3 +48,12 @@ def test_refusal_reason_is_reported():
 def test_body_text_is_hidden_off_a_refusal_page():
     page = "<html><head><title>Endorse</title></head><body><p>Signed in as Jane Doe</p></body></html>"
     assert "Jane" not in endorse.describe_page(page, "https://arxiv.org/auth/endorse.php")
+
+
+def test_monthly_limit_is_recognized():
+    page = """<p>You are not allowed to endorse arXiv users for category cs.SE (Software
+    Engineering) for the following reason: Users are limited to no more than 5
+    endorsements per month..</p>"""
+    match = endorse.MONTHLY_LIMIT_RE.search(page)
+    assert match and match.group(1) == "5"
+    assert not endorse.MONTHLY_LIMIT_RE.search("You are not allowed to endorse for cs.SE")
