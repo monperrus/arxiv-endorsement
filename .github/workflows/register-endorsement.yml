@@ -123,9 +123,9 @@ jobs:
           ARXIV_USERNAME: ${{ secrets.ARXIV_USERNAME }}
           ARXIV_PASSWORD: ${{ secrets.ARXIV_PASSWORD }}
         run: |
-          set -uo pipefail
-          python scripts/endorse_merged_request.py "${{ steps.request.outputs.file }}"
-          status=$?
+          set -euo pipefail
+          status=0
+          python scripts/endorse_merged_request.py "${{ steps.request.outputs.file }}" || status=$?
           # 75: refused by arXiv's monthly endorsement limit; retried by the scheduled run.
           if [ "$status" -eq 75 ]; then
             echo "deferred=true" >> "$GITHUB_OUTPUT"
