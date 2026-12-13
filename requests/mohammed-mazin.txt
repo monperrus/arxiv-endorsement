@@ -1,0 +1,5 @@
+LinkedIn: https://www.linkedin.com/in/mohammed-mazin-a10911110/
+Paper: https://thewariend.com/papers/proof-before-reuse.pdf
+Repo: https://github.com/TheWariend/MuscleMemory
+Subject: cs.SE
+EndorsementCode: Q6L33J
