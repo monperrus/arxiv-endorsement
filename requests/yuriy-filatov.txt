@@ -1,0 +1,5 @@
+LinkedIn: https://www.linkedin.com/in/yuriyfilatov
+Paper: https://github.com/yf/nefon/releases/download/v1.0-paper/Tri-Tier-LSA-2026.pdf
+Repo: https://github.com/yf/nefon
+Subject: cs.SE
+EndorsementCode: OEMPV3
