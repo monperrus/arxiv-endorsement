@@ -1,0 +1,5 @@
+LinkedIn: https://www.linkedin.com/in/jonathan-morais-lucena/
+Paper: https://raw.githubusercontent.com/jonathanmorais/cell-router-design-space/main/paper/cell-router-design-space.pdf
+Repo: https://github.com/jonathanmorais/cell-router-design-space
+Subject: cs.SE
+EndorsementCode: PFTK9C
