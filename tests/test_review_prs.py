@@ -97,18 +97,17 @@ def test_completion_pins_the_first_model_for_later_calls(monkeypatch, tmp_path):
     backend.write_text("")
     monkeypatch.setattr(review_prs, "COMPLETION_BACKEND", backend)
     monkeypatch.setattr(review_prs, "_PINNED_MODEL", None)
-    monkeypatch.setattr(review_prs, "backend_model_names", lambda: {"cursor-composer-completions.py": "composer-2.5"})
     calls: list[list[str]] = []
 
     def fake_run(cmd, **kwargs):
         calls.append(cmd[2:])
-        return _Proc(0, '{"best_effort": {"backend": "cursor-composer-completions.py", "model": "composer-2.5"}, "choices": [{"message": {"content": "{}"}}]}')
+        return _Proc(0, '{"best_effort": {"name": "cursor/composer-2.5", "model": "composer-2.5"}, "choices": [{"message": {"content": "{}"}}]}')
 
     monkeypatch.setattr(review_prs.subprocess, "run", fake_run)
     review_prs._MODELS_USED.clear()
     review_prs.best_effort_completion({"messages": []})
     review_prs.best_effort_completion({"messages": []})
-    assert calls == [["--tier", "medium"], ["--model", "composer-2.5"]]
+    assert calls == [["--tier", "medium"], ["--model", "cursor/composer-2.5"]]
     assert review_prs._MODELS_USED == ["composer-2.5"]
 
 
@@ -117,27 +116,18 @@ def test_completion_falls_back_to_the_tier_when_the_pinned_model_fails(monkeypat
     backend.write_text("")
     monkeypatch.setattr(review_prs, "COMPLETION_BACKEND", backend)
     monkeypatch.setattr(review_prs, "_PINNED_MODEL", "composer-2.5")
-    monkeypatch.setattr(review_prs, "backend_model_names", lambda: {"kimi-k3-completions.py": "kimi-k3"})
     calls: list[list[str]] = []
 
     def fake_run(cmd, **kwargs):
         calls.append(cmd[2:])
         if "--model" in cmd:
             return _Proc(1, "")
-        return _Proc(0, '{"best_effort": {"backend": "kimi-k3-completions.py", "model": "kimi-k3"}, "choices": [{"message": {"content": "{}"}}]}')
+        return _Proc(0, '{"best_effort": {"name": "kimi/k3", "model": "kimi-k3"}, "choices": [{"message": {"content": "{}"}}]}')
 
     monkeypatch.setattr(review_prs.subprocess, "run", fake_run)
     review_prs.best_effort_completion({"messages": []})
     assert calls == [["--model", "composer-2.5"], ["--tier", "medium"]]
-    assert review_prs._PINNED_MODEL == "kimi-k3"
-
-
-def test_backend_model_names_reads_the_real_backend():
-    if not review_prs.COMPLETION_BACKEND.exists():
-        pytest.skip("best-effort-completions.py not installed")
-    names = review_prs.backend_model_names()
-    assert names["cursor-composer-completions.py"] == "composer-2.5"
-    assert names["openai-completions.py --model gpt-5.6-terra"] == "gpt-5.6-terra"
+    assert review_prs._PINNED_MODEL == "kimi/k3"
 
 
 def test_completion_raises_when_backend_fails(monkeypatch, tmp_path):

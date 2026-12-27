@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import functools
 import importlib.util
 import json
 import re
@@ -202,18 +201,6 @@ def make_completion(agent: str):
     return lambda payload: agent_completion(payload, script, model_name)
 
 
-@functools.cache
-def backend_model_names() -> dict[str, str]:
-    """Map each best-effort-completions.py backend entry to its `--model` name."""
-    backend_dir = str(COMPLETION_BACKEND.resolve().parent)
-    sys.path.insert(0, backend_dir)  # it imports its sibling _quota
-    try:
-        module = load_module(COMPLETION_BACKEND, "best_effort_completions")
-    finally:
-        sys.path.remove(backend_dir)
-    return {script: name for name, script in module.MODELS.items()}
-
-
 def best_effort_completion(payload: dict) -> dict:
     """Complete a payload with best-effort-completions.py, pinned to one model per PR.
 
@@ -264,9 +251,7 @@ def best_effort_completion(payload: dict) -> dict:
         raise RuntimeError(
             f"no completion backend succeeded: {backend.name}: {(proc.stderr or proc.stdout).strip()[:500]}"
         )
-    answered_by = response.get("best_effort", {}).get("backend")
-    if answered_by:
-        _PINNED_MODEL = backend_model_names().get(answered_by, _PINNED_MODEL)
+    _PINNED_MODEL = response.get("best_effort", {}).get("name") or _PINNED_MODEL
     _LAST_MODEL = response.get("best_effort", {}).get("model") or response.get("model") or _LAST_MODEL
     if _LAST_MODEL not in _MODELS_USED:
         _MODELS_USED.append(_LAST_MODEL)
