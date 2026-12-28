@@ -1,0 +1,5 @@
+LinkedIn: https://www.linkedin.com/in/gabor-zoltan-sinko
+Paper: https://zenodo.org/records/25687641
+Repo: https://github.com/CentralInfraResearch/verifiable-state-transitions
+Subject: cs.SE
+EndorsementCode: WV6UQY
