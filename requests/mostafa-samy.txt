@@ -1,0 +1,5 @@
+LinkedIn: https://www.linkedin.com/in/drmostafasamy/
+Paper: https://www.alphaxiv.org/abs/2612.single-pass-medical-decision-modeling
+Repo: https://github.com/mostafadentist/single-pass-medical-decision-modeling
+Subject: cs.CL
+EndorsementCode: ODEMWX
